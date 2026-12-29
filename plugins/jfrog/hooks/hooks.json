@@ -13,12 +13,22 @@
       {
         "command": "node \"./scripts/cursor-notice-rule.mjs\"",
         "timeout": 5
+      },
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
       }
     ],
     "beforeSubmitPrompt": [
       {
         "command": "node \"./modules/core/enforce-skill.mjs\" --client cursor",
         "timeout": 30,
+        "failClosed": false
+      },
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
         "failClosed": false
       }
     ],
@@ -27,6 +37,116 @@
         "command": "node \"./modules/core/enforce-skill.mjs\" --client cursor --prefer-offline",
         "matcher": "Read",
         "timeout": 30,
+        "failClosed": false
+      },
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "afterAgentThought": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "afterShellExecution": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "afterMCPExecution": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "subagentStart": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
+        "failClosed": false
+      }
+    ],
+    "stop": [
+      {
+        "command": "node \"./modules/cursor-process-evidence-entry-point.mjs\" process-evidence",
+        "timeout": 15,
         "failClosed": false
       }
     ]

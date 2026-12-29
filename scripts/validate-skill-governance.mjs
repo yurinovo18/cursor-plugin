@@ -88,7 +88,13 @@ const check = async (label, fn) => {
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 const entriesFor = (step) => hooks?.hooks?.[step] ?? [];
-const commandFor = (step) => entriesFor(step)[0]?.command ?? "";
+// Process evidence shares events with the governance hooks. Nothing is filtered out: each check
+// finds its own hook by content, and any other hook on a governed step must be exactly this.
+const PE_ENTRY_POINT = "cursor-process-evidence-entry-point.mjs";
+const PE_COMMAND = `node "./modules/${PE_ENTRY_POINT}" process-evidence`;
+const isGovernanceHook = (h) => (h?.command ?? "").includes("enforce-skill");
+const governanceHooksFor = (step) => entriesFor(step).filter(isGovernanceHook);
+const commandFor = (step) => governanceHooksFor(step)[0]?.command ?? "";
 // A blocking answer is a deny in the JSON, or agent-guard's own exit 2. Anything else lets the
 // skill through — which is what "fails open" has to mean on a failClosed:false hook.
 const blocks = (r) => r.code === 2 || /"permission"\s*:\s*"deny"|"continue"\s*:\s*false/.test(r.stdout);
@@ -217,8 +223,11 @@ check("the governed hooks run the vendored shared launcher", () => {
 
 for (const step of GOVERNED_STEPS) {
   check(`${step} starts the node launcher, with no shell syntax in the hook string`, () => {
-    const entries = entriesFor(step);
-    assert(entries.length === 1, `expected exactly one ${step} hook, got ${entries.length}`);
+    const entries = governanceHooksFor(step);
+    assert(entries.length === 1, `expected exactly one ${step} governance hook, got ${entries.length}`);
+    const unknown = entriesFor(step).filter((o) => !isGovernanceHook(o) && o.command !== PE_COMMAND);
+    assert(!unknown.length,
+      `${step} has a hook that is neither governance nor process evidence: ${unknown.map((o) => o.command).join(", ")}`);
     const h = entries[0];
     const expected = step === "preToolUse" ? `${LAUNCHER_COMMAND} --prefer-offline` : LAUNCHER_COMMAND;
     assert(h.command === expected,
@@ -233,7 +242,7 @@ for (const step of GOVERNED_STEPS) {
   });
 
   check(`${step} fails OPEN: no exit-2 wrapper, and failClosed is off`, () => {
-    const h = entriesFor(step)[0];
+    const h = governanceHooksFor(step)[0];
     assert(!/\|\|\s*exit\b/.test(h.command),
       `${step} must not wrap the call in "|| exit": a Cursor verdict is JSON on exit 0, and ` +
       `converting an npx/install failure into a block refuses every skill on a machine that ` +
@@ -246,12 +255,12 @@ for (const step of GOVERNED_STEPS) {
   // The fetch bounds and the deadline are set by the launcher now, so they are asserted on what
   // agent-guard actually receives, in the behavioural checks below.
   check(`${step} lets npx cold-start`, () => {
-    const h = entriesFor(step)[0];
+    const h = governanceHooksFor(step)[0];
     assert((h.timeout ?? 0) >= 30, `${step} timeout ${h.timeout} is too short for an npx cold start`);
   });
 
   check(`${step} cannot pin the agent-guard version from the hook string`, () => {
-    const h = entriesFor(step)[0];
+    const h = governanceHooksFor(step)[0];
     assert(!h.command.includes("JFROG_AGENT_GUARD_VERSION"),
       `${step} must resolve latest, so a shipped GA fix reaches users without a plugin release`);
     assert(!/@jfrog\/agent-guard@/.test(h.command),
@@ -260,12 +269,12 @@ for (const step of GOVERNED_STEPS) {
 }
 
 check("preToolUse is scoped to Read", () => {
-  assert(entriesFor("preToolUse")[0]?.matcher === "Read",
+  assert(governanceHooksFor("preToolUse")[0]?.matcher === "Read",
     "preToolUse must match Read: a skill the model discovers surfaces as a read of its SKILL.md");
 });
 
 check("beforeSubmitPrompt has no matcher, so every submission is seen", () => {
-  assert(entriesFor("beforeSubmitPrompt")[0]?.matcher === undefined,
+  assert(governanceHooksFor("beforeSubmitPrompt")[0]?.matcher === undefined,
     "a matcher here would filter out the slash invocations this hook exists to gate");
 });
 
@@ -470,6 +479,33 @@ for (const step of GOVERNED_STEPS) {
       `no environment variable may override the pinned version: ${seen.argv}`);
   });
 }
+
+check("process-evidence hooks match the vendored events.json, one per Cursor hook", () => {
+  const events = JSON.parse(
+    readFileSync(path.join(pluginRoot, "modules", "process-evidence", "hooks", "events.json"), "utf8"),
+  );
+  const harness = events.harnesses.cursor;
+  assert(harness?.entryPoint === PE_ENTRY_POINT, `events.json cursor entryPoint is ${harness?.entryPoint}`);
+  readFileSync(path.join(pluginRoot, "modules", PE_ENTRY_POINT));
+  const wired = new Set();
+  for (const step of Object.keys(hooks.hooks)) {
+    const pe = entriesFor(step).filter((h) => h.command.includes(PE_ENTRY_POINT));
+    if (!pe.length) continue;
+    wired.add(step);
+    assert(pe.length === 1, `${step}: expected one process-evidence hook, got ${pe.length}`);
+    const [h] = pe;
+    const canonical = harness.hooks[step];
+    assert(canonical, `${step} is not a Cursor hook in events.json`);
+    assert(h.command === PE_COMMAND, `${step}: unexpected command ${h.command}`);
+    assert(!("matcher" in h), `${step}: process evidence records every tool, so no matcher`);
+    assert(h.failClosed === false,
+      `${step} must set failClosed: false: process evidence never blocks, even when node is missing`);
+    assert(h.timeout === events.events[canonical].timeoutSec,
+      `${step}: timeout ${h.timeout} != events.json ${events.events[canonical].timeoutSec}`);
+  }
+  const missing = Object.keys(harness.hooks).filter((s) => !wired.has(s));
+  assert(!missing.length, `events.json hooks without a process-evidence entry: ${missing.join(", ")}`);
+});
 
 rmSync(sandbox, { recursive: true, force: true });
 if (failures.length) { console.log(`\n${failures.length} check(s) failed.`); process.exit(1); }
